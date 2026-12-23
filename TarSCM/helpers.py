@@ -30,14 +30,17 @@ class Helpers():
         Execute the command cmd in the working directory cwd and check return
         value. If the command returns non-zero and raisesysexit is True raise a
         SystemExit exception otherwise return a tuple of return code and
-        command output.
+        command output. For successful non-interactive commands, return only
+        stdout; stderr is logged separately. On failure, include stderr in
+        the returned output so callers retain diagnostic information.
         """
         logging.debug("COMMAND: %s" % cmd)
 
         proc = subprocess.Popen(cmd,
                                 shell=False,
                                 stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT,
+                                stderr=(subprocess.STDOUT if interactive
+                                        else subprocess.PIPE),
                                 cwd=cwd)
         output = ''
         if interactive:
@@ -50,9 +53,17 @@ class Helpers():
             output = '\n'.join(stdout_lines)
             output = output
         else:
-            output = proc.communicate()[0]
+            output, stderr = proc.communicate()
             if isinstance(output, bytes):
                 output = output.decode('UTF-8')
+            if isinstance(stderr, bytes):
+                stderr = stderr.decode('UTF-8')
+            if stderr:
+                logging.debug("STDERR: %r", stderr)
+                if proc.returncode:
+                    if output and not output.endswith('\n'):
+                        output += '\n'
+                    output += stderr
 
         if proc.returncode and raisesysexit:
             logging.info("ERROR(%d): %s", proc.returncode, repr(output))
