@@ -95,6 +95,10 @@ class GitTests(GitHgTests, GitSvnTests):
 
     # N.B. --versionformat gets tested thoroughly in githgtests.py
 
+    def test_changesgenerate_git_trace(self):
+        with mock.patch.dict(os.environ, {'GIT_TRACE': '1'}):
+            self.test_changesgenerate_new_commit_and_changes_file()
+
     def test_parent_tag(self):
         fix = self.fixtures
         fix.create_commits(1)
