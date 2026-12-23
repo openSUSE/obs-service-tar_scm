@@ -5,6 +5,7 @@ import os
 import re
 import inspect
 import copy
+import sys
 import unittest
 
 try:
@@ -117,6 +118,25 @@ class UnitTestCases(unittest.TestCase):
             "/bin/false",
             cwd=None,
         )
+
+    def test_safe_run_stdout_only(self):
+        cmd = [sys.executable, '-c',
+               "import sys; print('result'); sys.stderr.write('diagnostic\\n')"]
+        with self.assertLogs(level='DEBUG') as logs:
+            self.assertEqual(Helpers().safe_run(cmd, cwd=None),
+                             (0, 'result\n'))
+        self.assertIn("DEBUG:root:STDERR: 'diagnostic\\n'", logs.output)
+
+    def test_safe_run_stderr_on_failure(self):
+        cmd = [sys.executable, '-c',
+               "import sys; print('result'); sys.stderr.write('failure'); "
+               "sys.exit(1)"]
+        rcode, output = Helpers().run_cmd(cmd, cwd=None)
+        self.assertEqual(rcode, 1)
+        self.assertIn('result', output)
+        self.assertIn('failure', output)
+        with self.assertRaisesRegex(SystemExit, 'failure'):
+            Helpers().safe_run(cmd, cwd=None)
 
     def test_config_files_ordering(self):
         tc_name = inspect.stack()[0][3]
